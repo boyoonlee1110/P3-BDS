@@ -321,32 +321,17 @@ d2_row <- function(...) {
   fluidRow(lapply(items,function(item) column(12 / length(items),item)))
 }
 
+# 1205 박제연 추가(insight트 표시용)
+d2_insight <- function(text) p(
+  style = "font-size:16px; font-weight:600; color:#00462A; margin:10px 0 4px;",
+  HTML(text)
+)
+
 data2UI <- function(id) {
   ns <- NS(id)
   div(
     class = "app-shell d2-root",
-    # 왼쪽: 분석 조건 (선택한 탭에 해당하는 조건만 표시)
-    div(
-      class = "app-side",
-      div(
-        class = "control-panel",
-        h3(class = "cp-title", "분석 조건"),
-        p(class = "cp-sub", "선택한 탭에 해당하는 조건이 표시됩니다."),
-        conditionalPanel("input.section === 'd2_eda'", ns = ns,
-          div(class = "cp-group",
-            h4("EDA 기간"),
-            selectInput(ns("period"), "분석할 기간", choices = c("2022–2024 통합"="All","2022","2023","2024"), selected = "All"),
-            p(class = "cp-hint", "물 섭취량 분포와 성별·연령대별 AI 미달 비율에 적용됩니다."))),
-        conditionalPanel("input.section === 'd2_pca' || input.section === 'd2_models'", ns = ns,
-          div(class = "cp-group",
-            h4("PCA·회귀 분석 연도"),
-            selectInput(ns("analysis_year"), "분석 연도", choices = 2022:2024, selected = 2024),
-            p(class = "cp-hint", "선택 연도는 PCA·회귀에 함께 적용됩니다. 기본값: 2024년."))),
-        conditionalPanel("input.section === 'd2_validation' || input.section === 'd2_conclusion'", ns = ns,
-          div(class = "cp-group",
-            p(class = "cp-hint", "이 탭은 2022–2024 세 해의 결과를 함께 보여 주므로 따로 조절할 조건이 없습니다.")))
-      )
-    ),
+    style = "grid-template-columns:1fr",
     # 오른쪽: 본문
     div(
       class = "app-main",
@@ -375,38 +360,52 @@ data2UI <- function(id) {
               p(class="help-block","회귀는 식품 수분과의 직접적인 중복을 줄이기 위해 총수분 대신 물 섭취량을 사용합니다.")),
             note="AI 미달은 하루 관측 섭취량의 기준 비교이며, 실제 수분 부족이나 탈수를 진단하지 않습니다."),
           d2_panel("1. 하루 물 섭취량 분포",d2_plot(ns("water_hist")),
-            textOutput(ns("water_note")),note="1컵 = 200 mL. 5컵·10컵 등 어림 응답에 몰릴 수 있는 자기보고 자료입니다."),
+            d2_insight("1. 노인의 <b>절반은 하루에 물을 5컵(1 L), 또는 그보다 덜</b> 마심."),
+            d2_insight("2. 5컵, 10컵과 같은 어림수에 응답이 몰려있음. → 자기보고 설문의 한계를 인식하고, AI 기준(음식 포함 총수분)에 맞춰 음식으로 섭취하는 수분까지 고려함. 이를 통해 어림수 응답의 영향도 일부 완화됨.")),
           d2_panel("2. 성별 총수분 섭취량 분포",d2_plot(ns("total_hist"),"390px"),
+            d2_insight("노인 수분 섭취 부족 실태 확인: 음식 수분까지 더해도 65세 이상 노인의 61.1%가 총수분 기준(AI)에 못 미침."),
             note="막대: 성별 내 비율(비가중) · 점선: 성별 AI 기준. 두 패널은 같은 축 범위이며, 5명 미만 구간은 제외합니다."),
           d2_panel("3. 성별·연령대별 AI 미달 비율",
-            radioButtons(ns("age_band"),"연령대 비교",choices=c("전기·후기 노인 (65–74 / 75+)"="age2","세부 연령대 (5세 단위)"="age5"),selected="age2",inline=TRUE),
             textOutput(ns("age_view_note")),d2_plot(ns("low_age")),
             d2_table(ns("age_table")),
-            note="AI 미달 비율·평균 총수분은 영양조사 가중치를 적용했습니다. 5세 단위를 선택하면 80세 이상까지 비교할 수 있습니다.")),
+            d2_insight("노인 안에서도 나이에 따라 미달 비율이 크게 다름. 65–69세는 충분섭취량(AI) 미달 비율이 약 절반(남 54%·여 47%)이지만, <b>80세 이상은 10명 중 8명(남 81%·여 80%)</b>이 미달임."),
+            note="AI 미달 비율·평균 총수분은 영양조사 가중치를 적용했습니다."),
+          d2_panel("EDA 결론",
+                   d2_insight("<b>노인의 절반 이상(61.1%)이 총수분 기준에 못 미친다.</b> 이러한 경향은 노인 분포 안에서도 나이가 많을 수록 뚜렷해져서 <b>80세 이상 10명 중 8명은 충분섭취량 미달</b>로 나타나는데, <b>나이 변수가 음수량과 뚜렷한 연관</b>을 가지고 있음을 파악했다."))),
         tabPanel(title=step_tab_title("2","PCA"),value="d2_pca",
           d2_why("AI 미달 집단의 식이패턴은 어떻게 다른가?","PCA로 식품 변수를 요약합니다. Loading으로 축의 의미를 읽고, 집단별 평균 score를 비교합니다."),
           d2_panel("1. Scree plot: 주성분별 설명률",d2_plot(ns("scree"),"320px"),textOutput(ns("scree_note")),
+            d2_insight("1. 앞쪽 PC 몇 개가 크게 설명하다 뚝 떨어지는 양상이 나타나지 않고, PC1은 0.8%, 20개를 합쳐도 8.7%로 저조함. → 노인의 식단이 <b>뚜렷한 공통된 패턴으로 나타나지 않고</b>, PC1–3은 식단 전체가 아닌 노인 식단 사이 '가장 두드러지는 차이 몇 가지'로 해석함."),
             note="설명률은 표준화된 전체 식품 변수의 분산 기준입니다. 물 섭취량의 예측 정확도를 뜻하지 않습니다."),
           d2_panel("2. PC별 주요 식품 loading",
             radioButtons(ns("pc"),"주성분",choices=paste0("PC",1:3),selected="PC1",inline=TRUE),
             d2_plot(ns("loading"),"430px"),
+            d2_insight("PC1은 <b>양식 재료</b>(치즈·크림·파스타), PC2는 <b>한식 양념</b>(간장·마늘·고춧가루) vs 양식, PC3은 <b>해산물</b>(해삼·멍게·소라) 방향."),
+            d2_insight("PC2는 먹은 식품 가짓수와 r = 0.63으로, <b>양념한 반찬을 여러 가지 먹을수록</b> 높음."),
             note="절댓값 상위 10개 식품. 부호는 PC 내 방향이며 물 섭취와의 관련 방향이 아닙니다. PC 구성·부호는 연도별로 달라집니다. 식품명·코드는 마우스를 올려 확인하세요."),
           d2_details("보조 해석 · 식품군 PCA loading heatmap",d2_plot(ns("group_heat"),"560px"),
             p(class="help-block","재료·음식을 식품군 수준으로 단순화한 별도의 PCA입니다. 위 고차원 PCA의 PC1–PC3와 같은 축이 아닙니다.")),
           d2_panel("3. AI 미달·이상 집단의 식이패턴 비교",
             p("집단 간 score 차이를 위 PC별 식품 loading과 함께 해석하세요."),
             d2_plot(ns("pc_groups"),"360px"),textOutput(ns("pc_group_note")),
+            d2_insight("가장 크게 갈리는 축은 <b>PC2</b>(미달 −0.21 vs 이상 +0.32 SD). 수분이 부족한 노인은 한식 반찬도, 양식도 덜 먹는 <b>'간단한 식사'</b> 쪽에 있음."),
             note="Score는 해당 연도 전체 표본의 표준편차(SD) 단위이며, 0은 전체 평균입니다. 집단 평균은 비가중·성별·나이 미보정이며 유의성 검정은 하지 않았습니다. 연도 간 직접 비교는 불가합니다."),
           p(class="help-block",strong("해석 주의: "),"총수분과 식이 변수는 식품 수분 정보를 공유합니다. Score 차이는 집단의 기술적 특성이며, 원인이나 분류 성능을 뜻하지 않습니다."),
           d2_details("보조 확인 · 식이패턴과 물 섭취량의 상관",
             uiOutput(ns("cor_note")),
             d2_table(ns("cor_table")),textOutput(ns("item_cor")),
-            p(class="help-block","Pearson r은 −1~1이며, 0에 가까울수록 선형 관련성이 작습니다. 섭취 식품 변수 수는 섭취량이 0보다 큰 재료·음식 변수 수로, 실제 반찬 가짓수와 다릅니다. 상관은 인과관계를 뜻하지 않습니다."))),
+            p(class="help-block","Pearson r은 −1~1이며, 0에 가까울수록 선형 관련성이 작습니다. 섭취 식품 변수 수는 섭취량이 0보다 큰 재료·음식 변수 수로, 실제 반찬 가짓수와 다릅니다. 상관은 인과관계를 뜻하지 않습니다.")),
+          d2_panel("PCA 결론",
+                   d2_insight("노인의 식단은 몇 개 유형으로 요약되지 않을 만큼 다양하지만, 수분이 부족한 노인은 <b>반찬 가짓수가 적은 '간단한 식사'</b> 쪽에 있음 (PC2: 미달 −0.21 vs 이상 +0.32 SD)."),
+                   d2_insight("→ 그렇다면 노인의 식단을 통해 <b>물을 얼마나 마시는지</b>도 알 수 있을까? 음식 수분을 뺀 <b>마시는 물</b>로 다음 탭에서 확인함."))),
         tabPanel(title=step_tab_title("3","보조 회귀"),value="d2_models",
-          d2_why("식이 정보만으로 물 섭취량을 설명하는 데 한계가 있는가?","전체 노인의 물 섭취량(컵)을 대상으로 PCR·정규화 회귀의 CV 오차와 선택 식품을 비교합니다."),
+          d2_why("식단으로 마시는 물의 양을 설명할 수 있을까?","음식 수분을 뺀 마시는 물(컵)을 식품 변수 약 2,200개로 예측합니다. 변수가 사람보다 많아(p > n) 일반 회귀 대신 PCR·Ridge·LASSO·Elastic net을 10-fold CV로 비교합니다."),
           p(class="help-block",strong("분석 범위: "),"물 섭취량 예측을 위한 보조 분석입니다. AI 미달 집단의 특성이나 분류 정확도를 평가하지 않습니다."),
-          d2_panel("1. PCR: PC 개수별 CV MSE",d2_plot(ns("pcr")),note="점선은 CV MSE가 가장 작은 PC 개수입니다. MSE가 작을수록 예측 오차가 작습니다."),
+          d2_panel("1. PCR: PC 개수별 CV MSE",d2_plot(ns("pcr")),
+            d2_insight("PC 39개일 때 오차가 가장 작지만(7.52), 모든 사람을 평균으로 찍는 것(7.78)보다 <b>겨우 0.26 낮음</b>. 이는 한 스푼의 물 양 정도로, 식이패턴으로만 음수량을 파악하기 어려움을 시사함."),
+            note="점선은 CV MSE가 가장 작은 PC 개수입니다. MSE가 작을수록 예측 오차가 작습니다."),
           d2_panel("2. 모델별 CV MSE 비교",d2_table(ns("cv_table")),textOutput(ns("cv_note")),
+            d2_insight("식품 변수를 다 써도 최고 모델(PCR)이 평균 예측 대비 <b>3.4% 개선</b>에 그침. 성별·나이 2개만 쓴 모델(2.7%)과 비슷한 수준 → <b>식단으로는 마시는 물이 거의 설명되지 않음</b>."),
             note="Null: 평균 예측 · Demographics: 성별·나이 기준선. 식이 모델은 성별·나이를 포함하지 않아 식이 정보의 추가 기여는 평가할 수 없습니다. MSE 단위는 컵²이며, 같은 CV로 튜닝·비교한 탐색 결과입니다."),
           d2_panel("3. 모델이 남긴 식품·음식",
             d2_details("모델·표시 개수 변경 (기본: LASSO)",
@@ -415,18 +414,29 @@ data2UI <- function(id) {
                   sliderInput(ns("food_n"),"표시할 최대 식품 수",min=5,max=30,value=20,step=5)))),
             textOutput(ns("selection_note")),
             p(class="help-block",textOutput(ns("one_se_note"),inline=TRUE)),
-            uiOutput(ns("food_result")))),
+            d2_insight("최소 오차 기준으로는 17개 식품이 남지만, 조금 더 엄격한 <b>1-SE 기준에서는 0개</b> → 물 섭취와 뚜렷하게 연결된 식품은 없음."),
+            uiOutput(ns("food_result"))),
+          d2_panel("회귀 결론",
+              d2_insight("식단을 다 써도 마시는 물은 거의 설명되지 않음(최고 3.4% 개선, 예측 오차 약 10 mL 감소). <b>마시는 물은 식단과 따로 움직임.</b>"),
+              d2_insight("→ 그나마 2024년에 보인 약한 관계도 우연일 수 있음. <b>다른 해에도 반복되는지</b> 다음 탭에서 확인함."))),
         tabPanel(title=step_tab_title("4","3개년 검증"),value="d2_validation",
-          d2_why("보조 분석의 관련성은 다른 연도에도 반복되는가?","모델 개선율 → 선택 식품 → 식품군 순으로 일관성을 확인합니다. 연도별 독립 분석이며, 다른 연도에 모델을 적용하는 외부 검증은 아닙니다."),
+          d2_why("2024년 결과는 다른 해에도 반복될까?","2022·2023년에도 같은 분석을 따로 반복해, 모델 성능 → 선택된 식품 → PC 방향이 해마다 일관된지 확인합니다."),
           d2_panel("1. 연도별 모델 개선율",d2_plot(ns("stability_cv"),"380px"),
+            d2_insight("식단 모델의 개선율은 해마다 오락가락하고, 2022·2023년에는 평균 예측보다 못한 경우(음수)도 있음. → <b>'식단으로 마시는 물을 거의 못 맞힌다'는 결과는 3년 내내 같음</b>."),
             note="평균 예측 대비 CV MSE 개선율입니다. 양수는 개선, 음수는 악화이며 모델의 우열이 해마다 반복되는지 살펴봅니다."),
           d2_panel("2. LASSO 선택 식품의 안정성",textOutput(ns("stability_note")),d2_table(ns("stable_table")),
+            d2_insight("LASSO가 고른 식품 33개 중 <b>28개가 한 해에만</b> 선택됐고, 3년 모두 선택된 건 마늘 하나. → 특정 식품이 물 섭취와 관련 있다고 말하기 어려움."),
             note="최소 CV 오차 기준으로 2개 연도 이상 선택된 식품입니다. 후보연도수는 해당 식품이 실제 분석 변수에 포함된 연도 수입니다."),
           d2_panel("3. 식품군별 물 섭취량과의 관련성",d2_plot(ns("group_fit"),"700px"),
-            note="성별·나이와 모든 식품군을 함께 포함한 비가중 OLS 계수 및 탐색적 95% 신뢰구간입니다. 복합표본·다중비교 보정은 적용하지 않았습니다.")),
+            d2_insight("식품군 단위로는 채소류·난류·종실류(+), <b>음료류(−)</b>가 3년 내내 같은 방향. 음료가 물을 대신할 가능성은 <b>단서</b> 수준임(다중비교 보정 전)."),
+            note="성별·나이와 모든 식품군을 함께 포함한 비가중 OLS 계수 및 탐색적 95% 신뢰구간입니다. 복합표본·다중비교 보정은 적용하지 않았습니다."),
+          d2_panel("검증 결론",
+              d2_insight("식단으로 마시는 물을 설명하기 어렵다는 결론은 <b>3개년 모두 반복</b>됨. 반면 개별 식품의 선택은 해마다 바뀌어 믿기 어려운 것을 확인함."))),
         tabPanel(title=step_tab_title("5","결론"),value="d2_conclusion",
-          d2_why("저섭취 집단은 누구이며, 어디까지 설명할 수 있는가?","성별·연령대별 현황과 식이패턴 차이를 정리하고, 보조 회귀의 해석 범위를 짚습니다."),
+            d2_why("수분 섭취가 적은 노인은 어떤 특성으로 구분할 수 있는가?","앞의 네 단계를 정리합니다."),
           uiOutput(ns("conclusion")),
+          d2_panel("최종 결론",
+            d2_insight("수분 섭취가 적은 노인은 <b>나이</b>로 가장 뚜렷하게 구분됨(80세 이상 10명 중 8명 미달). 식생활로 보면 반찬 가짓수가 적은 간단한 식사 쪽에 있지만, <b>마시는 물의 양은 식단으로 거의 설명되지 않음</b>. → 고령 노인의 물 섭취는 식사와 별개로 확인해야 함.")),
           d2_panel("제언",tags$ul(
             tags$li(strong("고령층 우선: "),"75세 이상, 특히 80세 이상의 수분 섭취 확인·안내를 우선합니다."),
             tags$li(strong("섭취 습관 확인: "),"간단히 식사하는 노인의 물 섭취도 살펴봅니다. 반찬 수 증가의 효과는 확인되지 않았습니다."),
@@ -568,12 +578,12 @@ data2Server <- function(id,cache) {
 
     output$sample_note <- renderText(paste0("3개년 EDA 표본: ",d2_num(stats_all()$n),"명 · 연도별 내역은 아래 정제 상세 참고."))
     output$water_note <- renderText({
-      d <- available()$eda$stats |> filter(period==input$period)
+      d <- available()$eda$stats |> filter(period=="All")
       paste0("선택 기간의 하루 물 섭취량 중앙값은 ",d2_num(d$median_cup,1),"컵 (",d2_num(d$median_cup*200)," mL)입니다.")
     })
     cor_data <- reactive({
-      req(input$analysis_year)
-      ann(input$analysis_year)$cor |>
+      req("2024")
+      ann("2024")$cor |>
         filter(pc %in% paste0("PC",1:3)) |>
         arrange(match(pc,paste0("PC",1:3)))
     })
@@ -584,7 +594,7 @@ data2Server <- function(id,cache) {
       takeaway <- if(max(abs(d$water))<.2)
         "표시한 PC와 물 섭취량의 선형 관련성은 작습니다." else
         "표시한 PC 중 물 섭취량과 가장 큰 상관을 보이는 축을 확인하세요."
-      p(strong(takeaway)," ",input$analysis_year,"년 절댓값이 가장 큰 상관: ",
+      p(strong(takeaway)," ","2024","년 절댓값이 가장 큰 상관: ",
         strongest$pc,"의 r = ",sprintf("%.3f",strongest$water),".")
     })
     output$cor_table <- renderTable({
@@ -597,18 +607,18 @@ data2Server <- function(id,cache) {
     })
     output$dim_table <- renderTable({available()$dims |> transmute(연도=year,개인=n,재료=ingredients,음식=dishes,p=p,`p/n`=round(p/n,2),`0 비율`=d2_pct(sparsity),`p > n`=ifelse(p_gt_n,"Yes","No"))},striped=TRUE,spacing="xs")
     output$age_view_note <- renderText({
-      req(input$period,input$age_band)
-      period_label <- if(input$period=="All") "2022–2024 통합" else paste0(input$period,"년")
-      groups <- if(input$age_band=="age5") D2_AGE else c("65–74","75+")
+      req("All","age5")
+      period_label <- if("All"=="All") "2022–2024 통합" else paste0("All","년")
+      groups <- if("age5"=="age5") D2_AGE else c("65–74","75+")
       paste0(period_label," · ",length(groups),"개 연령대: ",paste(groups,collapse=" / "))
     })
-    period_data <- reactive({available()$eda[[input$age_band]] |> filter(period==input$period) |> mutate(age_band=factor(age_band,levels=if(input$age_band=="age5") D2_AGE else c("65–74","75+")))})
-    output$water_hist <- renderPlotly({d<-available()$eda$water_hist |> filter(period==input$period);m<-available()$eda$stats |> filter(period==input$period) |> pull(median_cup);shiny::validate(shiny::need(nrow(d)>0,"표시할 자료 없음"));plot_ly(d,x=~bin,y=~n,type="bar",marker=list(color=D2_BLUE),hovertemplate="%{x} 컵<br>n=%{y}<extra></extra>") |> d2_layout("물 (컵/day)","표본 수",legend=FALSE) |> layout(shapes=list(list(type="line",x0=m,x1=m,y0=0,y1=1,yref="paper",line=list(color=D2_ORANGE,dash="dash"))))})
+    period_data <- reactive({available()$eda[["age5"]] |> filter(period=="All") |> mutate(age_band=factor(age_band,levels=if("age5"=="age5") D2_AGE else c("65–74","75+")))})
+    output$water_hist <- renderPlotly({d<-available()$eda$water_hist |> filter(period=="All");m<-available()$eda$stats |> filter(period=="All") |> pull(median_cup);shiny::validate(shiny::need(nrow(d)>0,"표시할 자료 없음"));plot_ly(d,x=~bin,y=~n,type="bar",marker=list(color=D2_BLUE),hovertemplate="%{x} 컵<br>n=%{y}<extra></extra>") |> d2_layout("물 (컵/day)","표본 수",legend=FALSE) |> layout(shapes=list(list(type="line",x0=m,x1=m,y0=0,y1=1,yref="paper",line=list(color=D2_ORANGE,dash="dash"))))})
     output$total_hist <- renderPlotly({
-      d <- available()$eda$total_hist |> filter(period==input$period)
+      d <- available()$eda$total_hist |> filter(period=="All")
       # Denominators include everyone in each sex, including suppressed bins.
       totals <- available()$eda$trend |>
-        filter(input$period=="All" | as.character(year)==input$period) |>
+        filter("All"=="All" | as.character(year)=="All") |>
         group_by(sex_lab) |> summarise(total_n=sum(n),.groups="drop")
       d <- d |> left_join(totals,by="sex_lab") |> mutate(proportion=n/total_n)
       shiny::validate(shiny::need(nrow(d)>0 && all(is.finite(d$proportion)),"표시할 자료 없음"))
@@ -644,16 +654,24 @@ data2Server <- function(id,cache) {
       plot_ly(d,x=~age_band,y=~value,color=~sex_lab,colors=c(D2_BLUE,D2_GREEN),type="bar",text=~paste0("n=",n),hoverinfo="x+y+text+name") |> d2_layout("연령대",ylabel,percent=pct) |> layout(barmode="group",yaxis=list(rangemode="tozero",range=if(pct)c(0,1)else NULL,tickformat=if(pct)".0%"else NULL))
     }
     output$low_age <- renderPlotly(age_bar("low_rate","AI 미달 비율",TRUE))
-    output$age_table <- renderTable({period_data() |> transmute(성별=sex_lab,연령대=age_band,표본=n,`평균 총수분(mL)`=round(mean_total),`AI 미달`=d2_pct(low_rate))},striped=TRUE,spacing="xs")
+    output$age_table <- renderTable({
+      period_data() |>
+        transmute(성별=sex_lab, 연령대=age_band, 표본=n,
+                  `평균 총수분(mL)`=round(mean_total),
+                  `AI 미달`=ifelse(as.character(age_band) %in% D2_AGE[c(1,4)],
+                                 paste0("<span style='background:#FFE58A; padding:2px 6px; border-radius:4px; font-weight:700;'>",
+                                        d2_pct(low_rate), "</span>"),
+                                 d2_pct(low_rate)))
+    }, striped=TRUE, spacing="xs", sanitize.text.function=function(x) x)
     output$scree_note <- renderText({
-      d <- ann(input$analysis_year)$scree |> arrange(pc)
-      paste0(input$analysis_year,"년: PC1은 ",d2_pct(d$variance[d$pc==1]),
+      d <- ann("2024")$scree |> arrange(pc)
+      paste0("2024","년: PC1은 ",d2_pct(d$variance[d$pc==1]),
         ", PC1–PC2는 합계 ",d2_pct(d$cumulative[d$pc==2]),
         ", 표시한 PC ",max(d$pc),"개는 합계 ",d2_pct(tail(d$cumulative,1)),
         "의 식품 섭취 변동을 설명합니다.")
     })
     output$scree <- renderPlotly({
-      d <- ann(input$analysis_year)$scree |> arrange(pc)
+      d <- ann("2024")$scree |> arrange(pc)
       plot_ly(d,x=~pc,y=~variance,type="scatter",mode="lines+markers",line=list(color=D2_GREEN),
         hovertemplate="PC%{x}<br>개별 설명률: %{y:.2%}<extra></extra>") |>
         d2_layout("주성분 (PC)","개별 설명률",legend=FALSE) |>
@@ -661,7 +679,7 @@ data2Server <- function(id,cache) {
           yaxis=list(range=c(0,max(d$variance)*1.15),tickformat=".1%"))
     })
     output$loading <- renderPlotly({
-      d <- ann(input$analysis_year)$loading |> filter(pc==input$pc) |>
+      d <- ann("2024")$loading |> filter(pc==input$pc) |>
         slice_max(abs(loading),n=10,with_ties=FALSE) |> arrange(loading)
       # Use feature codes as positions: different foods may share a display name.
       labels <- ifelse(nchar(d$name)>23,paste0(substr(d$name,1,22),"…"),d$name)
@@ -674,8 +692,8 @@ data2Server <- function(id,cache) {
           xaxis=list(zeroline=TRUE),title=list(text=input$pc),margin=list(t=40))
     })
     pc_group_data <- reactive({
-      req(input$analysis_year)
-      d <- ann(input$analysis_year)$pc_groups
+      req("2024")
+      d <- ann("2024")$pc_groups
       shiny::validate(shiny::need(!is.null(d) && nrow(d)>0,"집단 비교 자료가 없습니다. 분석 캐시를 다시 생성하세요."))
       d |> mutate(pc=factor(pc,levels=paste0("PC",1:3)),
                   group=factor(group,levels=c("AI 미달","AI 이상")))
@@ -692,16 +710,16 @@ data2Server <- function(id,cache) {
     })
     output$pc_group_note <- renderText({
       req(input$pc)
-      d2_pc_group_text(pc_group_data(),input$pc,input$analysis_year)
+      d2_pc_group_text(pc_group_data(),input$pc,"2024")
     })
-    output$item_cor <- renderText(paste0("섭취 식품 변수 수와 물 섭취량의 상관: r = ",sprintf("%.3f",ann(input$analysis_year)$item_water_cor),"."))
-    output$group_heat <- renderPlotly({a<-ann(input$analysis_year);d<-a$group_load |> select(name,pc,loading) |> pivot_wider(names_from=pc,values_from=loading);z<-as.matrix(d[,c("PC1","PC2","PC3")]);labs<-paste0(a$group_var$pc," (",d2_pct(a$group_var$variance),")");plot_ly(x=labs,y=d$name,z=z,type="heatmap",zmid=0,colorscale=list(c(0,D2_ORANGE),c(.5,"#F7F4EC"),c(1,D2_GREEN)),zmin=-max(abs(z)),zmax=max(abs(z)),hovertemplate="%{y}<br>%{x}<br>loading=%{z:.3f}<extra></extra>") |> d2_layout("","",legend=FALSE,left=115)})
-    output$pcr <- renderPlotly({d<-ann(input$analysis_year)$pcr_path;m<-d$m[which.min(d$mse)];plot_ly(d,x=~m,y=~mse,type="scatter",mode="lines+markers",line=list(color=D2_GREEN)) |> d2_layout("PC 개수","CV MSE (컵²)",legend=FALSE) |> layout(shapes=list(list(type="line",x0=m,x1=m,y0=0,y1=1,yref="paper",line=list(color=D2_ORANGE,dash="dash"))))})
-    output$cv_table <- renderTable({ann(input$analysis_year)$cv |> transmute(모델=model,`CV MSE`=round(mse,3),`사용 변수/PC 수`=n_vars,`Null 대비 개선`=d2_pct(improve))},striped=TRUE,spacing="xs")
-    output$cv_note <- renderText({d<-ann(input$analysis_year)$cv |> filter(!model%in%c("Null","Demographics"));b<-d[which.min(d$mse),];paste0("식이 모델 중 최소 CV MSE: ",b$model," · 평균 기준선 대비 개선율 ",d2_pct(b$improve),". 예측력 비교이며 식품·식이패턴의 인과적 중요도를 뜻하지 않습니다.")})
+    output$item_cor <- renderText(paste0("섭취 식품 변수 수와 물 섭취량의 상관: r = ",sprintf("%.3f",ann("2024")$item_water_cor),"."))
+    output$group_heat <- renderPlotly({a<-ann("2024");d<-a$group_load |> select(name,pc,loading) |> pivot_wider(names_from=pc,values_from=loading);z<-as.matrix(d[,c("PC1","PC2","PC3")]);labs<-paste0(a$group_var$pc," (",d2_pct(a$group_var$variance),")");plot_ly(x=labs,y=d$name,z=z,type="heatmap",zmid=0,colorscale=list(c(0,D2_ORANGE),c(.5,"#F7F4EC"),c(1,D2_GREEN)),zmin=-max(abs(z)),zmax=max(abs(z)),hovertemplate="%{y}<br>%{x}<br>loading=%{z:.3f}<extra></extra>") |> d2_layout("","",legend=FALSE,left=115)})
+    output$pcr <- renderPlotly({d<-ann("2024")$pcr_path;m<-d$m[which.min(d$mse)];plot_ly(d,x=~m,y=~mse,type="scatter",mode="lines+markers",line=list(color=D2_GREEN)) |> d2_layout("PC 개수","CV MSE (컵²)",legend=FALSE) |> layout(shapes=list(list(type="line",x0=m,x1=m,y0=0,y1=1,yref="paper",line=list(color=D2_ORANGE,dash="dash"))))})
+    output$cv_table <- renderTable({ann("2024")$cv |> transmute(모델=model,`CV MSE`=round(mse,3),`사용 변수/PC 수`=n_vars,`Null 대비 개선`=d2_pct(improve))},striped=TRUE,spacing="xs")
+    output$cv_note <- renderText({d<-ann("2024")$cv |> filter(!model%in%c("Null","Demographics"));b<-d[which.min(d$mse),];paste0("식이 모델 중 최소 CV MSE: ",b$model," · 평균 기준선 대비 개선율 ",d2_pct(b$improve),". 예측력 비교이며 식품·식이패턴의 인과적 중요도를 뜻하지 않습니다.")})
     food_sel <- reactive({
-      req(input$analysis_year,input$model)
-      ann(input$analysis_year)$selected |> filter(model==input$model,rule=="lambda.min") |> arrange(desc(abs(coef)))
+      req("2024",input$model)
+      ann("2024")$selected |> filter(model==input$model,rule=="lambda.min") |> arrange(desc(abs(coef)))
     })
     output$food_count <- renderText(nrow(food_sel()))
     outputOptions(output,"food_count",suspendWhenHidden=FALSE)
@@ -710,8 +728,8 @@ data2Server <- function(id,cache) {
       d <- available()$selection_all |> filter(rule=="lambda.1se",model %in% c("LASSO","Elastic net"))
       if(nrow(d)>0 && all(d$n==0))
         paste0("더 보수적인 1-SE 기준에서는 ",n_distinct(d$year),"개 연도 모두 두 모델에서 남은 식품이 없었습니다.") else {
-          req(input$analysis_year,input$model)
-          current <- d |> filter(as.character(year)==input$analysis_year,model==input$model)
+          req("2024",input$model)
+          current <- d |> filter(as.character(year)=="2024",model==input$model)
           if(nrow(current)==1L) paste0("더 보수적인 1-SE 기준에서 이 연도·모델에 남은 식품: ",current$n,"개.")
           else "이 연도·모델의 1-SE 결과가 없습니다."
         }
@@ -1361,7 +1379,11 @@ ai_page_ui <- function() {
   tagList(
     d2_panel(
       "Ethics",
-      tags$blockquote(class = "ai-quote", ai_statement)
+      tags$blockquote(class = "ai-quote", ai_statement),
+      p(
+        class = "ai-sign",
+        paste(c("김은성", "박제연", "유이경", "이나경", "이보윤"), collapse = ", ")
+      )
     ),
     div(
       class = "d2-why", style = "margin-top:30px",
@@ -1832,6 +1854,7 @@ nav.navbar .navbar-toggle:hover,nav.navbar .navbar-toggle:focus{background:var(-
   margin:0; padding:20px 24px; border:0; border-left:4px solid var(--g900); border-radius:0 14px 14px 0;
   background:var(--g50); font-size:16px; line-height:1.85; font-style:italic; color:var(--ink);
 }
+.d2-root p.ai-sign{margin:18px 0 0; padding-top:14px; border-top:1px solid var(--ink); color:#000; font-size:15px; font-weight:500}
 .member-stack{display:grid; gap:22px}
 .member-card{
   background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 28px 28px; scroll-margin-top:92px;
